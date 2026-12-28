@@ -1,0 +1,39 @@
+# CMake / MSVC build trees
+/build/
+/out/
+/cmake-build-*/
+/.vs/
+/CMakeSettings.json
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+
+# Visual Studio / MSVC junk
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+*.sdf
+*.opensdf
+*.ipch
+*.aps
+*.ncb
+*.sbr
+*.pdb
+*.ilk
+*.exp
+*.idb
+*.obj
+*.pch
+*.tlog
+*.lastbuildstate
+*.recipe
+*.log
+
+# Local / OS
+*.tmp
+*.temp
+Thumbs.db
+Desktop.ini
+.DS_Store

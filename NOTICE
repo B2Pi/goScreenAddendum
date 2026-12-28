@@ -1,0 +1,48 @@
+goScreen Addendum
+=================
+
+Copyright (c) 2026 Brent B. Powers
+
+Required Notice: Copyright (c) 2026 Brent B. Powers
+
+Licensed under the PolyForm Noncommercial License 1.0.0.
+See the LICENSE file in this repository, or:
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+Commercial use, or any other use outside that license, requires a separate
+written permission from the copyright holder.
+
+This software is an independent companion utility. It is not part of goScreen,
+is not affiliated with goScreen’s author, and is not endorsed by him.
+
+
+goScreen
+========
+
+goScreen is a separate product:
+
+  Copyright (c) 1998-2026 Andrei Gourianov
+
+All rights in goScreen (including its name, binaries, documentation, and
+trademarks) remain with Andrei Gourianov. This repository does not redistribute
+goScreen and does not include any goScreen source code.
+
+
+No reverse engineering
+======================
+
+This project was not produced by reverse engineering goScreen.
+
+It uses only:
+
+  - Public goScreen documentation (including the documented command-line
+    interface such as -page=N), available from https://www.goscreen.info/
+  - User-visible configuration stored by goScreen under the current user’s
+    Windows registry (HKCU\Software\Andrew Guryanov\goScreen), inspected with
+    ordinary registry tools
+  - Standard Windows APIs (process enumeration to locate a running goScreen.exe,
+    Shell_NotifyIcon for tray icons, CreateProcess to invoke the documented CLI)
+
+No goScreen binaries were disassembled, decompiled, or otherwise reverse
+engineered. No goScreen internal code, resources, or private protocols were
+extracted or reused.
