@@ -1,6 +1,7 @@
 # CMake / MSVC build trees
 /build/
 /out/
+/dist/
 /cmake-build-*/
 /.vs/
 /CMakeSettings.json

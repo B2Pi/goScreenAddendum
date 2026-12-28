@@ -126,6 +126,12 @@ Use `"Visual Studio 17 2022"` instead if that is what you have installed.
 
 Output: `build\Release\GoScreenAddendum.exe` (single native EXE, no extra runtime).
 
+To pack a release zip (`dist\GoScreenAddendum-<version>-win64.zip` with the EXE, `LICENSE`, `NOTICE`, and `README.md`):
+
+```bat
+powershell -NoProfile -File scripts\package-release.ps1
+```
+
 ## Requirements
 
 - Windows (same machine as goScreen)
@@ -135,13 +141,17 @@ Output: `build\Release\GoScreenAddendum.exe` (single native EXE, no extra runtim
 
 ## Version
 
-Current version: **0.1.12** (`src/Version.hpp`).
+Current version: **1.0.0** (`src/Version.hpp`).
 
 ```bat
 GoScreenAddendum.exe -v
 ```
 
-Prints `goScreen Addendum 0.1.12` and exits (`--version` and `/v` also work).
+Prints `goScreen Addendum 1.0.0` and exits (`--version` and `/v` also work).
+
+### Release binary
+
+GitHub Releases ship a zip with `GoScreenAddendum.exe` plus `LICENSE`, `NOTICE`, and `README.md`. Download the latest release, unzip, run the EXE while goScreen is running.
 
 Tray icons are registered as pages 1..N. This app does not force tray order or
 `IsPromoted`: drag them into `1` … `N` once if the initial order is wrong, and
@@ -153,7 +163,7 @@ Starting without `-v` spawns a detached tray worker and returns to the shell imm
 
 ## Status
 
-Tray-only UI implemented for v1.
+v1.0.0: tray-only page buttons for a running goScreen instance.
 
 ## Non-goals (for now)
 

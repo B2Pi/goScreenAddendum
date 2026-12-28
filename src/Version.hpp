@@ -11,8 +11,8 @@
 
 #pragma once
 
-#define GSA_VERSION_MAJOR 0
-#define GSA_VERSION_MINOR 1
-#define GSA_VERSION_PATCH 12
+#define GSA_VERSION_MAJOR 1
+#define GSA_VERSION_MINOR 0
+#define GSA_VERSION_PATCH 0
 
-#define GSA_VERSION_STRING "0.1.12"
+#define GSA_VERSION_STRING "1.0.0"
