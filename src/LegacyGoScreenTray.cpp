@@ -122,7 +122,84 @@ bool IsGoScreenExecutable(const std::wstring& path) {
   return EqualsIgnoreCase(file, L"goScreen.exe");
 }
 
+bool IsAddendumExecutable(const std::wstring& path) {
+  const auto slash = path.find_last_of(L"\\/");
+  const std::wstring file =
+      (slash == std::wstring::npos) ? path : path.substr(slash + 1);
+  return EqualsIgnoreCase(file, L"GoScreenAddendum.exe");
+}
+
+bool HasIconGuid(HKEY sub) {
+  DWORD type = 0;
+  DWORD bytes = 0;
+  if (RegQueryValueExW(sub, L"IconGuid", nullptr, &type, nullptr, &bytes) !=
+      ERROR_SUCCESS) {
+    return false;
+  }
+  if (bytes == 0) {
+    return false;
+  }
+  if (type == REG_SZ || type == REG_EXPAND_SZ) {
+    // Empty or NUL-only string counts as absent.
+    if (bytes <= sizeof(wchar_t)) {
+      return false;
+    }
+    return true;
+  }
+  // REG_BINARY GUID is 16 bytes when present.
+  return bytes >= 16;
+}
+
 }  // namespace
+
+void PurgeOrphanAddendumIcons() {
+  HKEY root = nullptr;
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, kSettingsRoot, 0, KEY_READ | KEY_WRITE,
+                    &root) != ERROR_SUCCESS) {
+    return;
+  }
+
+  std::vector<std::wstring> keysToDelete;
+  std::vector<unsigned long long> removeIds;
+  wchar_t name[256];
+  for (DWORD index = 0;; ++index) {
+    DWORD nameLen = static_cast<DWORD>(std::size(name));
+    const LSTATUS st =
+        RegEnumKeyExW(root, index, name, &nameLen, nullptr, nullptr, nullptr,
+                      nullptr);
+    if (st == ERROR_NO_MORE_ITEMS) {
+      break;
+    }
+    if (st != ERROR_SUCCESS) {
+      continue;
+    }
+
+    HKEY sub = nullptr;
+    if (RegOpenKeyExW(root, name, 0, KEY_READ, &sub) != ERROR_SUCCESS) {
+      continue;
+    }
+    std::wstring exePath;
+    ReadStringValue(sub, L"ExecutablePath", exePath);
+    const bool orphan =
+        IsAddendumExecutable(exePath) && !HasIconGuid(sub);
+    RegCloseKey(sub);
+
+    if (!orphan) {
+      continue;
+    }
+    keysToDelete.emplace_back(name);
+    removeIds.push_back(_wcstoui64(name, nullptr, 10));
+  }
+
+  for (const auto& key : keysToDelete) {
+    RegDeleteKeyW(root, key.c_str());
+  }
+  RegCloseKey(root);
+
+  if (!removeIds.empty()) {
+    RemoveIdsFromOrderList(removeIds);
+  }
+}
 
 void PurgeLegacyPageButtons() {
   HKEY root = nullptr;

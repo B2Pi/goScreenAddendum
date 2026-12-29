@@ -18,4 +18,9 @@ namespace LegacyGoScreenTray {
 // Page-icon order and visibility for this addendum are left to the user.
 void PurgeLegacyPageButtons();
 
+// Remove stale NotifyIconSettings for GoScreenAddendum.exe that have no
+// IconGuid (HWND+uID identity from older builds). GUID-backed entries are
+// kept so IsPromoted / order survive restarts.
+void PurgeOrphanAddendumIcons();
+
 }  // namespace LegacyGoScreenTray

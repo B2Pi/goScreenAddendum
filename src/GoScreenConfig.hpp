@@ -11,20 +11,24 @@
 
 #pragma once
 
+#include "GoScreenProcess.hpp"
+
 #include <string>
 
 namespace GoScreenConfig {
 
 struct Config {
   int pageCount = 0;
-  std::wstring fontRaw;          // Main\Font
+  std::wstring fontRaw;          // Main\Font / [Main] Font
   int fontDpi = 96;              // Main\FontDpi
   std::wstring buttonColorsRaw;  // Main\ButtonColors
   int iconWidth = 16;            // Main\IconWidth
 };
 
-// Read page count and Control bar appearance from HKCU goScreen keys.
+// Read page count and Control bar appearance for the running goScreen
+// instance: INI file if started with one, else registry profile (-profile=)
+// or the default HKCU\Software\Andrew Guryanov\goScreen tree.
 // Returns false if page count cannot be determined.
-bool Load(Config& out);
+bool LoadForInstance(const GoScreenProcess::Instance& instance, Config& out);
 
 }  // namespace GoScreenConfig

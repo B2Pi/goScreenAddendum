@@ -10,6 +10,8 @@
 // produced by reverse engineering goScreen.
 
 #include "App.hpp"
+#include "GoScreenProcess.hpp"
+#include "TrayPageIcons.hpp"
 #include "Version.hpp"
 
 #include <windows.h>
@@ -24,12 +26,45 @@ namespace {
 constexpr wchar_t kTrayWorkerArg[] = L"--tray-worker";
 
 bool IsVersionSwitch(const wchar_t* arg) {
-  return arg && (wcscmp(arg, L"-v") == 0 || wcscmp(arg, L"--version") == 0 ||
-                 wcscmp(arg, L"/v") == 0);
+  return arg && (_wcsicmp(arg, L"-v") == 0 || _wcsicmp(arg, L"--version") == 0 ||
+                 _wcsicmp(arg, L"/v") == 0);
+}
+
+bool IsHelpSwitch(const wchar_t* arg) {
+  return arg && (_wcsicmp(arg, L"-h") == 0 || _wcsicmp(arg, L"--help") == 0 ||
+                 _wcsicmp(arg, L"/h") == 0 || wcscmp(arg, L"/?") == 0 ||
+                 wcscmp(arg, L"-?") == 0);
+}
+
+bool IsExitSwitch(const wchar_t* arg) {
+  return arg && (_wcsicmp(arg, L"-x") == 0 || _wcsicmp(arg, L"--exit") == 0 ||
+                 _wcsicmp(arg, L"/x") == 0);
+}
+
+bool IsRestartSwitch(const wchar_t* arg) {
+  return arg && (_wcsicmp(arg, L"-r") == 0 || _wcsicmp(arg, L"--restart") == 0 ||
+                 _wcsicmp(arg, L"/r") == 0);
 }
 
 bool IsTrayWorkerArg(const wchar_t* arg) {
   return arg && wcscmp(arg, kTrayWorkerArg) == 0;
+}
+
+void PrintHelp() {
+  std::printf(
+      "goScreen Addendum %s\r\n"
+      "\r\n"
+      "Usage: GoScreenAddendum.exe [option]\r\n"
+      "\r\n"
+      "  (no option)  Start tray page icons (waits if goScreen is not up yet)\r\n"
+      "  -h, --help   Show this help\r\n"
+      "  -v, --version  Print version\r\n"
+      "  -x, --exit   Exit the running addendum\r\n"
+      "  -r, --restart  Reload from goScreen, or start if not running\r\n"
+      "\r\n"
+      "Tray: right-click a page icon for Restart / Exit.\r\n",
+      GSA_VERSION_STRING);
+  std::fflush(stdout);
 }
 
 // Spawn a detached copy that runs the tray UI, then exit so the shell returns.
@@ -62,30 +97,77 @@ bool SpawnDetachedTrayWorker() {
   return true;
 }
 
+bool StartTrayWorkerOrFail() {
+  if (GoScreenProcess::IsAddendumAlreadyRunning()) {
+    MessageBoxW(nullptr, L"goScreen Addendum is already running.",
+                L"goScreen Addendum", MB_OK | MB_ICONINFORMATION);
+    return false;
+  }
+  // goScreen may start later (logon race). The tray worker waits with a
+  // greyed icon until goScreen appears.
+  if (!SpawnDetachedTrayWorker()) {
+    std::fprintf(stderr,
+                 "goScreen Addendum: failed to start tray worker (%lu)\r\n",
+                 GetLastError());
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
-  bool trayWorker = false;
+  // Help and version must work even when another addendum instance is already
+  // running: handle them before any single-instance / start logic.
   for (int i = 1; i < argc; ++i) {
+    if (IsHelpSwitch(argv[i])) {
+      PrintHelp();
+      return 0;
+    }
     if (IsVersionSwitch(argv[i])) {
       // Console subsystem + short-lived process: shell waits, prompt stays clean.
       std::printf("goScreen Addendum %s\r\n", GSA_VERSION_STRING);
       std::fflush(stdout);
       return 0;
     }
+  }
+
+  bool trayWorker = false;
+  bool wantExit = false;
+  bool wantRestart = false;
+  for (int i = 1; i < argc; ++i) {
+    if (IsExitSwitch(argv[i])) {
+      wantExit = true;
+      continue;
+    }
+    if (IsRestartSwitch(argv[i])) {
+      wantRestart = true;
+      continue;
+    }
     if (IsTrayWorkerArg(argv[i])) {
       trayWorker = true;
     }
   }
 
-  if (!trayWorker) {
-    if (!SpawnDetachedTrayWorker()) {
-      std::fprintf(stderr,
-                   "goScreen Addendum: failed to start tray worker (%lu)\r\n",
-                   GetLastError());
-      return 1;
+  if (wantExit) {
+    if (!TrayPageIcons::RequestExit()) {
+      std::printf("goScreen Addendum is not running.\r\n");
+      std::fflush(stdout);
+      return 0;
     }
     return 0;
+  }
+
+  if (wantRestart) {
+    if (TrayPageIcons::RequestRestart()) {
+      return 0;
+    }
+    // Not running: start a fresh instance (same as a normal launch).
+    return StartTrayWorkerOrFail() ? 0 : 1;
+  }
+
+  if (!trayWorker) {
+    return StartTrayWorkerOrFail() ? 0 : 1;
   }
 
   HINSTANCE instance = GetModuleHandleW(nullptr);
