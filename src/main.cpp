@@ -10,6 +10,8 @@
 // produced by reverse engineering goScreen.
 
 #include "App.hpp"
+#include "GoScreenProcess.hpp"
+#include "TrayPageIcons.hpp"
 #include "Version.hpp"
 
 #include <windows.h>
@@ -26,6 +28,16 @@ constexpr wchar_t kTrayWorkerArg[] = L"--tray-worker";
 bool IsVersionSwitch(const wchar_t* arg) {
   return arg && (wcscmp(arg, L"-v") == 0 || wcscmp(arg, L"--version") == 0 ||
                  wcscmp(arg, L"/v") == 0);
+}
+
+bool IsExitSwitch(const wchar_t* arg) {
+  return arg && (wcscmp(arg, L"-x") == 0 || wcscmp(arg, L"--exit") == 0 ||
+                 wcscmp(arg, L"/x") == 0);
+}
+
+bool IsRestartSwitch(const wchar_t* arg) {
+  return arg && (wcscmp(arg, L"-r") == 0 || wcscmp(arg, L"--restart") == 0 ||
+                 wcscmp(arg, L"/r") == 0);
 }
 
 bool IsTrayWorkerArg(const wchar_t* arg) {
@@ -62,10 +74,29 @@ bool SpawnDetachedTrayWorker() {
   return true;
 }
 
+bool StartTrayWorkerOrFail() {
+  if (GoScreenProcess::IsAddendumAlreadyRunning()) {
+    MessageBoxW(nullptr, L"goScreen Addendum is already running.",
+                L"goScreen Addendum", MB_OK | MB_ICONINFORMATION);
+    return false;
+  }
+  // goScreen may start later (logon race). The tray worker waits with a
+  // greyed icon until goScreen appears.
+  if (!SpawnDetachedTrayWorker()) {
+    std::fprintf(stderr,
+                 "goScreen Addendum: failed to start tray worker (%lu)\r\n",
+                 GetLastError());
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
   bool trayWorker = false;
+  bool wantExit = false;
+  bool wantRestart = false;
   for (int i = 1; i < argc; ++i) {
     if (IsVersionSwitch(argv[i])) {
       // Console subsystem + short-lived process: shell waits, prompt stays clean.
@@ -73,19 +104,38 @@ int wmain(int argc, wchar_t** argv) {
       std::fflush(stdout);
       return 0;
     }
+    if (IsExitSwitch(argv[i])) {
+      wantExit = true;
+      continue;
+    }
+    if (IsRestartSwitch(argv[i])) {
+      wantRestart = true;
+      continue;
+    }
     if (IsTrayWorkerArg(argv[i])) {
       trayWorker = true;
     }
   }
 
-  if (!trayWorker) {
-    if (!SpawnDetachedTrayWorker()) {
-      std::fprintf(stderr,
-                   "goScreen Addendum: failed to start tray worker (%lu)\r\n",
-                   GetLastError());
-      return 1;
+  if (wantExit) {
+    if (!TrayPageIcons::RequestExit()) {
+      std::printf("goScreen Addendum is not running.\r\n");
+      std::fflush(stdout);
+      return 0;
     }
     return 0;
+  }
+
+  if (wantRestart) {
+    if (TrayPageIcons::RequestRestart()) {
+      return 0;
+    }
+    // Not running: start a fresh instance (same as a normal launch).
+    return StartTrayWorkerOrFail() ? 0 : 1;
+  }
+
+  if (!trayWorker) {
+    return StartTrayWorkerOrFail() ? 0 : 1;
   }
 
   HINSTANCE instance = GetModuleHandleW(nullptr);

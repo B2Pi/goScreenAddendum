@@ -11,13 +11,9 @@
 
 #pragma once
 
-#include "Appearance.hpp"
-#include "GoScreenConfig.hpp"
 #include "TrayPageIcons.hpp"
 
 #include <windows.h>
-
-#include <string>
 
 class App {
  public:
@@ -27,14 +23,14 @@ class App {
   App(const App&) = delete;
   App& operator=(const App&) = delete;
 
-  // Load config, find goScreen, create tray page icons. Returns false on failure.
+  // Enforce single instance. If goScreen is running, load its config and
+  // create page tray icons. If not, create a greyed waiting icon and poll
+  // until goScreen starts. Shows a modal dialog and returns false on failure.
   bool Initialize();
   int Run();
 
  private:
   HINSTANCE instance_ = nullptr;
-  GoScreenConfig::Config config_{};
-  Appearance::Style style_{};
-  std::wstring goScreenExe_;
+  HANDLE singleInstanceMutex_ = nullptr;
   TrayPageIcons tray_;
 };

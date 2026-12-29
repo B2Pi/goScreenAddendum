@@ -30,56 +30,58 @@ On modern Windows, tray icons may sit in the overflow (`^`). Pin them to “Alwa
 
 ## How it works
 
-1. On startup, locate a running `goScreen.exe` and read the number of screen pages from the goScreen registry (see below).
-2. Add one `Shell_NotifyIcon` entry per page, with an icon painted to resemble Control bar buttons.
-3. On left-click, switch pages by launching that same executable with:
-
-   ```text
-   "<path-to>\goScreen.exe" -page=N
-   ```
-
-   A second goScreen process finds the already-running instance, sends the switch command, and exits.
-
-4. **Highlighting:** no button is highlighted at startup. After the first click in this addendum, the last page selected here stays highlighted. Switches made inside goScreen (Window map, Control bar, hotkeys, etc.) are **not** detected; that is intentional for v1.
-
-5. Right-click a tray icon → **Exit goScreen Addendum**.
+1. On startup, refuse to run (modal dialog) if goScreen Addendum is already running.
+2. If `goScreen.exe` is not running yet (common when both are set to start at logon), show a single **greyed** tray icon and poll until goScreen appears; then continue as below. Tooltip: “waiting for goScreen”. Left-click or **Restart** retries immediately. **Exit** still quits.
+3. Locate a running `goScreen.exe`, read its command line, and load page count / Control bar appearance from the **same** settings store that instance uses (default registry, `-profile=NAME`, or a configuration file — see below).
+4. Add one `Shell_NotifyIcon` entry per page, with an icon painted to resemble Control bar buttons.
+5. On left-click, switch pages by launching that same executable with `-page=N`, preserving the config file / profile arguments when present.
+6. **Highlighting:** no button is highlighted at startup. After the first click in this addendum, the last page selected here stays highlighted. Switches made inside goScreen (Window map, Control bar, hotkeys, etc.) are **not** detected.
+7. Right-click a tray icon:
+   - **Restart goScreen Addendum** — reload page count and appearance from the running goScreen instance (use this after changing the number of screens in goScreen).
+   - **Exit goScreen Addendum**
 
 ### Finding `goScreen.exe`
 
-goScreen is often under `C:\Program Files\goScreen\`, but it can be installed elsewhere (portable installs, custom directories). Prefer the path of a **running** goScreen process:
+goScreen is often under `C:\Program Files\goScreen\`, but it can be installed elsewhere. The addendum uses the path of a **running** `goScreen.exe` process (Win32 `QueryFullProcessImageName`). If goScreen is not running at startup, the addendum waits in the tray (greyed icon) instead of failing.
 
-- Enumerate processes named `goScreen` (or `goScreen.exe`)
-- Use the process image path (e.g. Win32 `QueryFullProcessImageName`) as the executable to invoke with `-page=N`
+### Configuration source (registry, profile, or INI)
 
-If goScreen is not running, the addendum cannot switch pages. Do not assume Program Files unless used only as a last-resort fallback.
-
-## Registry
-
-Base key:
+By default goScreen stores settings under:
 
 ```text
 HKEY_CURRENT_USER\Software\Andrew Guryanov\goScreen
 ```
 
-| Purpose | Key | Notes |
-|--------|-----|--------|
-| Page count (preferred) | `Main\NumScreens` | DWORD / integer reserved page count |
-| Page count (fallback) | `WndMap\Layout` | Two integers (rows cols); product = page count in a full grid |
-| Switch command | (none) | Use CLI `-page=N` against the running process’s `goScreen.exe` path |
+goScreen’s documented CLI also allows:
 
-Do **not** rely on legacy values such as `Main\SysTrayButtons`, `TrayIcons`, or `Main\Attach`. They may be leftovers from older installs and are not a supported way to restore the tray buttons.
+| How goScreen was started | Settings the addendum reads |
+|--------------------------|-----------------------------|
+| (no config / profile args) | Default registry tree above |
+| `-profile=NAME` (e.g. `-profile=remote`) | `HKCU\Software\Andrew Guryanov\goScreen\NAME\...` |
+| First argument is a settings file (e.g. `t.goscreenini`) | That INI file (`[Main]` / `[WndMap]`), not the registry |
 
-There is no known registry value for the **currently active** page. Active state is tracked only inside this addendum (last tray icon clicked here).
-
-## Appearance
-
-Icon look should match goScreen’s **Control bar** for now. Read styling from:
+Examples (from goScreen’s public docs):
 
 ```text
-HKCU\Software\Andrew Guryanov\goScreen\Main
+"C:\Program Files\goScreen\goScreen.exe" -profile=remote
+"C:\Program Files\goScreen\goScreen.exe" "D:\configs\t.goscreenini"
 ```
 
-Useful values include `Font`, `FontDpi`, `ButtonColors`, and `IconWidth`. Those are painted into small tray icons (system small-icon size).
+The addendum inspects the running process command line and follows the same choice. Page switches keep that config file or `-profile=` so goScreen targets the correct instance settings.
+
+| Purpose | Location | Notes |
+|--------|----------|--------|
+| Page count (preferred) | `Main\NumScreens` or `[Main] NumScreens` | Integer page count |
+| Page count (fallback) | `WndMap\Layout` or `[WndMap] Layout` | Two integers (rows cols); product = page count |
+| Appearance | `Main` Font / FontDpi / ButtonColors / IconWidth | Painted into tray icons |
+
+Do **not** rely on legacy values such as `Main\SysTrayButtons`, `TrayIcons`, or `Main\Attach`.
+
+There is no known value for the **currently active** page. Active state is tracked only inside this addendum (last tray icon clicked here).
+
+### Multiple goScreen instances
+
+**goScreen Addendum does not support multiple instantiations of goScreen** (for example one instance per monitor with different `-profile=` / `-monitor=` arguments). It attaches to a single running `goScreen.exe` (the first one found) and ignores any others. Use one goScreen instance with this addendum.
 
 ## Architecture
 
@@ -104,12 +106,12 @@ goScreenAddendum/
 
 | Module | Responsibility |
 |--------|----------------|
-| `GoScreenProcess` | Find running `goScreen.exe` image path; `CreateProcess` with `-page=N` |
-| `GoScreenConfig` | Read `NumScreens` (and `WndMap\Layout` fallback) plus Control bar appearance keys |
-| `Appearance` | Turn registry font/color strings into GDI objects |
-| `TrayPageIcons` | Hidden tray-host HWND; `Shell_NotifyIcon` per page; local highlight; Exit menu |
+| `GoScreenProcess` | Find running `goScreen.exe` + command line; `CreateProcess` with config/`-profile=`/`-page=N` |
+| `GoScreenConfig` | Read `NumScreens` / appearance from default registry, named profile, or INI |
+| `Appearance` | Turn font/color strings into GDI objects |
+| `TrayPageIcons` | Hidden tray-host HWND; page icons; Restart / Exit menu |
 | `LegacyGoScreenTray` | Remove leftover goScreen page-tip tray entries; set `SysTrayButtons=0` |
-| `App` / `main` | Init, message loop, shutdown; detached tray worker launch |
+| `App` / `main` | Single-instance lock; require goScreen; detached tray worker |
 
 **Highlighting:** none at startup; after a click in this app, highlight the last selected page only.
 
@@ -135,40 +137,50 @@ powershell -NoProfile -File scripts\package-release.ps1
 ## Requirements
 
 - Windows (same machine as goScreen)
-- goScreen running (used both to resolve `goScreen.exe`’s path and to receive `-page=N`)
-- Permission to start another instance of that same executable with `-page=N`
+- goScreen available on the same machine (may start after the addendum; see waiting icon above)
+- Exactly one goScreen instance once active (see [Multiple goScreen instances](#multiple-goscreen-instances))
+- Permission to start that same `goScreen.exe` with `-page=N` (and its config/`-profile=` args)
 - MSVC + CMake to build from source
 
 ## Version
 
-Current version: **1.0.0** (`src/Version.hpp`).
+Current version: **1.1.0** (`src/Version.hpp`).
 
 ```bat
 GoScreenAddendum.exe -v
+GoScreenAddendum.exe -x
+GoScreenAddendum.exe -r
 ```
 
-Prints `goScreen Addendum 1.0.0` and exits (`--version` and `/v` also work).
+| Flag | Also accepted | Effect |
+|------|---------------|--------|
+| `-v` | `--version`, `/v` | Print version and exit |
+| `-x` | `--exit`, `/x` | Exit the running addendum (same as tray **Exit**). No-op with a short message if it is not running |
+| `-r` | `--restart`, `/r` | Reload page count / appearance in the running instance (same as tray **Restart**). If it is not running, start it |
+
+Starting without those flags spawns a detached tray worker and returns to the shell immediately (no hung prompt). Do not pass `--tray-worker` yourself; that is an internal flag.
 
 ### Release binary
 
 GitHub Releases ship a zip with `GoScreenAddendum.exe` plus `LICENSE`, `NOTICE`, and `README.md`. Download the latest release, unzip, run the EXE while goScreen is running.
 
-Tray icons are registered as pages 1..N. This app does not force tray order or
-`IsPromoted`: drag them into `1` … `N` once if the initial order is wrong, and
-set “always show” yourself if you want them on the taskbar. Explorer remembers
-both across restarts. Leftover goScreen numbered tray entries (tips `1`..`N`)
-are cleared once; the main goScreen icon is left alone.
-
-Starting without `-v` spawns a detached tray worker and returns to the shell immediately (no hung prompt). Do not pass `--tray-worker` yourself; that is an internal flag.
+Tray icons are registered as pages 1..N with a stable per-page GUID (`NIF_GUID`)
+so Explorer can remember order and “always show” (`IsPromoted`) across Exit /
+restart. This app does not force tray order or promotion: drag them into
+`1` … `N` once if the initial order is wrong, and set “always show” yourself
+if you want them on the taskbar. Leftover goScreen numbered tray entries
+(tips `1`..`N`) are cleared once; the main goScreen icon is left alone.
+Older addendum builds without GUIDs left orphan settings entries that could
+make promote toggles appear to do nothing; those orphans are removed on startup.
 
 ## Status
 
-v1.0.0: tray-only page buttons for a running goScreen instance.
+v1.1.0: tray page buttons; single-instance; follows goScreen config file / `-profile=`; Restart menu / `-r`; Exit via tray or `-x`; waits with a greyed icon if goScreen starts later.
 
 ## Non-goals (for now)
 
 - Any on-screen strip, AppBar, or floating toolbar
 - Detecting page changes made outside this addendum
 - Replacing Control bar, Window map, or other goScreen UI
-- Multi-monitor goScreen profiles beyond a single default instance
+- **Multiple simultaneous goScreen instances** (multi-monitor / multi-profile setups)
 - Reading or writing goScreen page names/icons (numbers only in v1)

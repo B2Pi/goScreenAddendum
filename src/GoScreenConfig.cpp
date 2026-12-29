@@ -65,13 +65,11 @@ int PageCountFromLayout(const std::wstring& layout) {
   return rows * cols;
 }
 
-}  // namespace
-
-bool Load(Config& out) {
+bool LoadFromRegistryRoot(const std::wstring& root, Config& out) {
   out = Config{};
 
   HKEY mainKey = nullptr;
-  const std::wstring mainPath = std::wstring(kRoot) + L"\\Main";
+  const std::wstring mainPath = root + L"\\Main";
   if (RegOpenKeyExW(HKEY_CURRENT_USER, mainPath.c_str(), 0, KEY_READ,
                     &mainKey) == ERROR_SUCCESS) {
     ReadDword(mainKey, L"NumScreens", out.pageCount);
@@ -84,7 +82,7 @@ bool Load(Config& out) {
 
   if (out.pageCount <= 0) {
     HKEY wndMapKey = nullptr;
-    const std::wstring layoutPath = std::wstring(kRoot) + L"\\WndMap";
+    const std::wstring layoutPath = root + L"\\WndMap";
     if (RegOpenKeyExW(HKEY_CURRENT_USER, layoutPath.c_str(), 0, KEY_READ,
                       &wndMapKey) == ERROR_SUCCESS) {
       std::wstring layout;
@@ -96,6 +94,57 @@ bool Load(Config& out) {
   }
 
   return out.pageCount > 0;
+}
+
+std::wstring ReadIniString(const std::wstring& path, const wchar_t* section,
+                           const wchar_t* key) {
+  wchar_t buffer[1024]{};
+  const DWORD n = GetPrivateProfileStringW(section, key, L"", buffer, 1024,
+                                           path.c_str());
+  return std::wstring(buffer, n);
+}
+
+int ReadIniInt(const std::wstring& path, const wchar_t* section,
+               const wchar_t* key, int defaultValue) {
+  return static_cast<int>(
+      GetPrivateProfileIntW(section, key, defaultValue, path.c_str()));
+}
+
+bool LoadFromIniFile(const std::wstring& path, Config& out) {
+  out = Config{};
+  if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+    return false;
+  }
+
+  out.pageCount = ReadIniInt(path, L"Main", L"NumScreens", 0);
+  out.fontRaw = ReadIniString(path, L"Main", L"Font");
+  out.fontDpi = ReadIniInt(path, L"Main", L"FontDpi", 96);
+  out.buttonColorsRaw = ReadIniString(path, L"Main", L"ButtonColors");
+  out.iconWidth = ReadIniInt(path, L"Main", L"IconWidth", 16);
+
+  if (out.pageCount <= 0) {
+    const std::wstring layout = ReadIniString(path, L"WndMap", L"Layout");
+    out.pageCount = PageCountFromLayout(layout);
+  }
+
+  return out.pageCount > 0;
+}
+
+}  // namespace
+
+bool LoadForInstance(const GoScreenProcess::Instance& instance, Config& out) {
+  if (!instance.configFile.empty()) {
+    if (LoadFromIniFile(instance.configFile, out)) {
+      return true;
+    }
+  }
+
+  std::wstring root = kRoot;
+  if (!instance.profile.empty()) {
+    // Documented -profile=NAME uses a named profile under the goScreen key.
+    root = std::wstring(kRoot) + L"\\" + instance.profile;
+  }
+  return LoadFromRegistryRoot(root, out);
 }
 
 }  // namespace GoScreenConfig
