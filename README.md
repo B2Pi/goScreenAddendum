@@ -94,7 +94,7 @@ goScreenAddendum/
   NOTICE
   CMakeLists.txt
   src/
-    main.cpp                 # wmain; -v; detached --tray-worker
+    main.cpp                 # wmain; -h/-v/-x/-r; detached --tray-worker
     App.hpp / App.cpp        # app lifetime
     TrayPageIcons.*          # one NotifyIcon per page; click → -page=N
     LegacyGoScreenTray.*     # clear leftover goScreen numbered tray tips
@@ -147,6 +147,7 @@ powershell -NoProfile -File scripts\package-release.ps1
 Current version: **1.1.0** (`src/Version.hpp`).
 
 ```bat
+GoScreenAddendum.exe -h
 GoScreenAddendum.exe -v
 GoScreenAddendum.exe -x
 GoScreenAddendum.exe -r
@@ -154,6 +155,7 @@ GoScreenAddendum.exe -r
 
 | Flag | Also accepted | Effect |
 |------|---------------|--------|
+| `-h` | `--help`, `/h`, `/?` | Print brief help and exit |
 | `-v` | `--version`, `/v` | Print version and exit |
 | `-x` | `--exit`, `/x` | Exit the running addendum (same as tray **Exit**). No-op with a short message if it is not running |
 | `-r` | `--restart`, `/r` | Reload page count / appearance in the running instance (same as tray **Restart**). If it is not running, start it |

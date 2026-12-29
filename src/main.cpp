@@ -30,6 +30,12 @@ bool IsVersionSwitch(const wchar_t* arg) {
                  wcscmp(arg, L"/v") == 0);
 }
 
+bool IsHelpSwitch(const wchar_t* arg) {
+  return arg && (wcscmp(arg, L"-h") == 0 || wcscmp(arg, L"--help") == 0 ||
+                 wcscmp(arg, L"/h") == 0 || wcscmp(arg, L"/?") == 0 ||
+                 wcscmp(arg, L"-?") == 0);
+}
+
 bool IsExitSwitch(const wchar_t* arg) {
   return arg && (wcscmp(arg, L"-x") == 0 || wcscmp(arg, L"--exit") == 0 ||
                  wcscmp(arg, L"/x") == 0);
@@ -42,6 +48,23 @@ bool IsRestartSwitch(const wchar_t* arg) {
 
 bool IsTrayWorkerArg(const wchar_t* arg) {
   return arg && wcscmp(arg, kTrayWorkerArg) == 0;
+}
+
+void PrintHelp() {
+  std::printf(
+      "goScreen Addendum %s\r\n"
+      "\r\n"
+      "Usage: GoScreenAddendum.exe [option]\r\n"
+      "\r\n"
+      "  (no option)  Start tray page icons (waits if goScreen is not up yet)\r\n"
+      "  -h, --help   Show this help\r\n"
+      "  -v, --version  Print version\r\n"
+      "  -x, --exit   Exit the running addendum\r\n"
+      "  -r, --restart  Reload from goScreen, or start if not running\r\n"
+      "\r\n"
+      "Tray: right-click a page icon for Restart / Exit.\r\n",
+      GSA_VERSION_STRING);
+  std::fflush(stdout);
 }
 
 // Spawn a detached copy that runs the tray UI, then exit so the shell returns.
@@ -98,6 +121,10 @@ int wmain(int argc, wchar_t** argv) {
   bool wantExit = false;
   bool wantRestart = false;
   for (int i = 1; i < argc; ++i) {
+    if (IsHelpSwitch(argv[i])) {
+      PrintHelp();
+      return 0;
+    }
     if (IsVersionSwitch(argv[i])) {
       // Console subsystem + short-lived process: shell waits, prompt stays clean.
       std::printf("goScreen Addendum %s\r\n", GSA_VERSION_STRING);
