@@ -26,24 +26,24 @@ namespace {
 constexpr wchar_t kTrayWorkerArg[] = L"--tray-worker";
 
 bool IsVersionSwitch(const wchar_t* arg) {
-  return arg && (wcscmp(arg, L"-v") == 0 || wcscmp(arg, L"--version") == 0 ||
-                 wcscmp(arg, L"/v") == 0);
+  return arg && (_wcsicmp(arg, L"-v") == 0 || _wcsicmp(arg, L"--version") == 0 ||
+                 _wcsicmp(arg, L"/v") == 0);
 }
 
 bool IsHelpSwitch(const wchar_t* arg) {
-  return arg && (wcscmp(arg, L"-h") == 0 || wcscmp(arg, L"--help") == 0 ||
-                 wcscmp(arg, L"/h") == 0 || wcscmp(arg, L"/?") == 0 ||
+  return arg && (_wcsicmp(arg, L"-h") == 0 || _wcsicmp(arg, L"--help") == 0 ||
+                 _wcsicmp(arg, L"/h") == 0 || wcscmp(arg, L"/?") == 0 ||
                  wcscmp(arg, L"-?") == 0);
 }
 
 bool IsExitSwitch(const wchar_t* arg) {
-  return arg && (wcscmp(arg, L"-x") == 0 || wcscmp(arg, L"--exit") == 0 ||
-                 wcscmp(arg, L"/x") == 0);
+  return arg && (_wcsicmp(arg, L"-x") == 0 || _wcsicmp(arg, L"--exit") == 0 ||
+                 _wcsicmp(arg, L"/x") == 0);
 }
 
 bool IsRestartSwitch(const wchar_t* arg) {
-  return arg && (wcscmp(arg, L"-r") == 0 || wcscmp(arg, L"--restart") == 0 ||
-                 wcscmp(arg, L"/r") == 0);
+  return arg && (_wcsicmp(arg, L"-r") == 0 || _wcsicmp(arg, L"--restart") == 0 ||
+                 _wcsicmp(arg, L"/r") == 0);
 }
 
 bool IsTrayWorkerArg(const wchar_t* arg) {
@@ -117,9 +117,8 @@ bool StartTrayWorkerOrFail() {
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
-  bool trayWorker = false;
-  bool wantExit = false;
-  bool wantRestart = false;
+  // Help and version must work even when another addendum instance is already
+  // running: handle them before any single-instance / start logic.
   for (int i = 1; i < argc; ++i) {
     if (IsHelpSwitch(argv[i])) {
       PrintHelp();
@@ -131,6 +130,12 @@ int wmain(int argc, wchar_t** argv) {
       std::fflush(stdout);
       return 0;
     }
+  }
+
+  bool trayWorker = false;
+  bool wantExit = false;
+  bool wantRestart = false;
+  for (int i = 1; i < argc; ++i) {
     if (IsExitSwitch(argv[i])) {
       wantExit = true;
       continue;
